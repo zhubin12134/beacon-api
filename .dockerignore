@@ -1,0 +1,11 @@
+.git
+.gitignore
+dist
+tmp
+coverage
+*.log
+*.out
+node_modules
+frontend
+docs
+README.md

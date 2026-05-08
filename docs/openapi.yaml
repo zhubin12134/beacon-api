@@ -1,0 +1,297 @@
+openapi: 3.0.3
+info:
+  title: MonitorHub Console API
+  version: 0.1.0
+servers:
+  - url: /api
+paths:
+  /dashboard:
+    get:
+      summary: 获取总控制台数据
+      parameters:
+        - $ref: "#/components/parameters/Network"
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Keyword"
+      responses:
+        "200":
+          description: 总控制台数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /sites:
+    get:
+      summary: 获取平台实例列表
+      parameters:
+        - $ref: "#/components/parameters/Network"
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Keyword"
+      responses:
+        "200":
+          description: 平台实例列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Site"
+  /alerts:
+    get:
+      summary: 获取告警列表
+      parameters:
+        - name: level
+          in: query
+          schema:
+            $ref: "#/components/schemas/AlertLevel"
+        - $ref: "#/components/parameters/Keyword"
+      responses:
+        "200":
+          description: 告警列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+  /alerts/ack:
+    post:
+      summary: 批量确认告警
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - alertIds
+              properties:
+                alertIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: 确认结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  acknowledged:
+                    type: array
+                    items:
+                      type: string
+                  acknowledgedAt:
+                    type: string
+                    format: date-time
+  /custom-metrics:
+    post:
+      summary: 新增自定义指标
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomMetricRequest"
+      responses:
+        "200":
+          description: 已创建的自定义指标
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomMetric"
+components:
+  parameters:
+    Network:
+      name: network
+      in: query
+      schema:
+        $ref: "#/components/schemas/NetworkMode"
+    Status:
+      name: status
+      in: query
+      schema:
+        $ref: "#/components/schemas/HealthStatus"
+    Keyword:
+      name: keyword
+      in: query
+      schema:
+        type: string
+  schemas:
+    Dashboard:
+      type: object
+      required:
+        - sites
+        - alerts
+        - customMetrics
+        - topology
+        - topologyLinks
+      properties:
+        sites:
+          type: array
+          items:
+            $ref: "#/components/schemas/Site"
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        customMetrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomMetric"
+        topology:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopologyNode"
+        topologyLinks:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: string
+        serverTime:
+          type: string
+          format: date-time
+    Site:
+      type: object
+      required:
+        - id
+        - name
+        - network
+        - health
+        - status
+        - components
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+        network:
+          $ref: "#/components/schemas/NetworkMode"
+        health:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        lastSeen:
+          type: string
+        chain:
+          type: string
+        availability:
+          type: number
+          format: double
+        components:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/HealthStatus"
+    Alert:
+      type: object
+      required:
+        - id
+        - level
+        - site
+        - title
+        - detail
+        - time
+      properties:
+        id:
+          type: string
+        level:
+          $ref: "#/components/schemas/AlertLevel"
+        site:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        time:
+          type: string
+    CustomMetric:
+      type: object
+      required:
+        - name
+        - value
+        - status
+        - query
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        owner:
+          type: string
+        value:
+          type: string
+        trend:
+          type: string
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        query:
+          type: string
+        type:
+          $ref: "#/components/schemas/CustomMetricType"
+        threshold:
+          type: string
+    CreateCustomMetricRequest:
+      type: object
+      required:
+        - name
+        - type
+        - query
+      properties:
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/CustomMetricType"
+        query:
+          type: string
+        threshold:
+          type: string
+    TopologyNode:
+      type: object
+      required:
+        - id
+        - label
+        - group
+        - x
+        - y
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        group:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+    NetworkMode:
+      type: string
+      enum:
+        - online
+        - offline
+    HealthStatus:
+      type: string
+      enum:
+        - healthy
+        - warning
+        - critical
+    AlertLevel:
+      type: string
+      enum:
+        - info
+        - warning
+        - critical
+    CustomMetricType:
+      type: string
+      enum:
+        - promql
+        - sql
+        - http
+        - script

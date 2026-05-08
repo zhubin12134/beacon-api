@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: monitorhub-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: monitorhub
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./monitorhub_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d monitorhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: monitorhub-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: monitorhub-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    environment:
+      APP_ENV: prod
+      HTTP_ADDR: :8080
+      JWT_SECRET: replace-with-strong-secret
+      JWT_ISSUER: monitorhub
+      PG_DSN: postgres://postgres:postgres@postgres:5432/monitorhub?sslmode=disable
+      PROM_URL: http://prometheus:9090
+      ENABLE_AUTH: "false"
+      ENABLE_DB: "true"
+      ENABLE_PROM: "false"
+    ports:
+      - "8080:8080"
